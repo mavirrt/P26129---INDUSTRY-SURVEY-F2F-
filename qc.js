@@ -44,7 +44,12 @@
       }
     }
     times.sort((x, y) => x - y);
-    return {m, a, times};
+    const loops = [];
+    for (const ch of s.getElementsByTagName('Chapter')) {
+      const it = kt(ch, 'ChapterIterationName');
+      if (it && kids(kid(ch, 'Questions'), 'Question').some((q) => kt(q, 'AnsweredTimeStamp'))) loops.push([kt(ch, 'ChapterName') || '', it]);
+    }
+    return {m, a, times, loops};
   }
   const code = (a, q) => { const v = a[q]; return v && !Array.isArray(v) && v.code != null && v.code !== '' ? int(v.code) : null; };
   const codes = (a, q) => (a[q] || []).filter((x) => x.code).map((x) => int(x.code));
@@ -60,7 +65,7 @@
     for (const s of doc.getElementsByTagName('Subject')) {
       if (!s.querySelector(':scope > [Field="SbjNum"]')) continue;
       const p = parseSubject(s);
-      subs.push({m: p.m, a: p.a, times: p.times.length > 1 ? [+p.times[0], +p.times[p.times.length - 1]] : []});
+      subs.push({m: p.m, a: p.a, loops: p.loops, times: p.times.length > 1 ? [+p.times[0], +p.times[p.times.length - 1]] : []});
     }
     return runList(subs);
   }
@@ -71,7 +76,7 @@
     const phones = new Map(), companies = new Map(), streets = new Map();
     const push = (map, k, v) => { if (!map.has(k)) map.set(k, []); map.get(k).push(v); };
 
-    for (const {m, a, times} of subs) {
+    for (const {m, a, times, loops} of subs) {
       if (m.Complete && m.Complete !== 'True') continue;
       if (!KEEP_STATUS.test((m.Status || '').trim())) continue;   // chỉ lấy bài Approved / Requires Approval
       const sid = m.SbjNum, nam = m.SbjNam || '';
@@ -115,6 +120,14 @@
       const b1t = new Set(B1.map((x) => x.text));
       if (B5.length !== 3) flag(LG, 'B5 không đúng 3 vị trí', 'Cao', `B5 có ${B5.length} vị trí`);
       if (B5.some((x) => !b1t.has(x.text))) flag(LG, 'B5 ngoài danh sách B1', 'Cao', 'Có vị trí ở B5 không chọn ở B1');
+      // Dữ liệu sót lại sau khi sửa bài: còn câu trả lời cho vị trí không còn ở B1/B5
+      const isRole = (k) => /^RF\d+_|^Vị trí khác \d/.test(k), b5t = new Set(B5.map((x) => x.text)), left = new Set();
+      for (const [ch, it] of loops || []) if (isRole(it) && !b5t.has(it)) left.add(`${ch === 'D4_D5LOOP' ? 'D4/D5' : ch}: ${short(it)}`);
+      for (const q of ['B3', 'B4', 'G1', 'C1', 'C2', 'C3', 'C4', 'C5', 'C6', 'D1', 'D2', 'D3', 'D7', 'E1', 'E2', 'E3', 'E4', 'F1', 'F2']) {
+        const v = a[q], base = ['B3', 'B4', 'G1'].includes(q) ? b1t : b5t;
+        if (v && !Array.isArray(v) && typeof v === 'object') for (const k of Object.keys(v)) if (isRole(k) && !base.has(k)) left.add(`${q}: ${short(k)}`);
+      }
+      if (left.size) flag(LG, 'Còn dữ liệu của vị trí đã bỏ (sửa bài)', 'Cao', [...left].join('; ') + ' – không còn ở B1/B5');
       for (const [k, v] of Object.entries(C1)) if (v != null && !(v >= 0 && v <= 99)) flag(LG, 'C1 ngoài khoảng 0–98/99', 'Cao', `${short(k)}: C1=${v}`);
       for (const [q, map, ok] of [['C2', C2, (c) => c !== 0], ['C3', C3, (c) => c !== 0 && c !== 99]])
         for (const k of Object.keys(map)) if (k in C1 && C1[k] != null && !ok(C1[k])) flag(LG, `${q} hỏi sai thẻ (theo C1)`, 'Cao', `${short(k)}: C1=${C1[k]} vẫn có ${q}`);
