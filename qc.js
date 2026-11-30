@@ -127,14 +127,9 @@
       const b1t = new Set(B1.map((x) => x.text));
       if (B5.length !== 3) flag(LG, 'B5 không đúng 3 vị trí', 'Cao', `B5 có ${B5.length} vị trí`);
       if (B5.some((x) => !b1t.has(x.text))) flag(LG, 'B5 ngoài danh sách B1', 'Cao', 'Có vị trí ở B5 không chọn ở B1');
-      // Dữ liệu sót lại sau khi sửa bài: còn câu trả lời cho vị trí không còn ở B1/B5
-      const isRole = (k) => /^RF\d+_|^Vị trí khác \d/.test(k), b5t = new Set(B5.map((x) => x.text)), left = new Set();
-      for (const [ch, it] of loops || []) if (isRole(it) && !b5t.has(it)) left.add(`${ch === 'D4_D5LOOP' ? 'D4/D5' : ch}: ${short(it)}`);
-      for (const q of ['B3', 'B4', 'G1', 'C1', 'C2', 'C3', 'C4', 'C5', 'C6', 'D1', 'D2', 'D3', 'D7', 'E1', 'E2', 'E3', 'E4', 'F1', 'F2']) {
-        const v = a[q], base = ['B3', 'B4', 'G1'].includes(q) ? b1t : b5t;
-        if (v && !Array.isArray(v) && typeof v === 'object') for (const k of Object.keys(v)) if (isRole(k) && !base.has(k)) left.add(`${q}: ${short(k)}`);
-      }
-      if (left.size) flag(LG, 'Còn dữ liệu của vị trí đã bỏ (sửa bài)', 'Cao', [...left].join('; ') + ' – không còn ở B1/B5');
+      // SurveyToGo giữ lại câu trả lời đã bị ẩn khi PVV sửa bài (vòng lặp của vị trí đã bỏ, D5 của chương trình đã đổi D4):
+      // không báo lỗi, chỉ bỏ qua các vòng đó khi kiểm tra
+      const isRole = (k) => /^RF\d+_|^Vị trí khác \d/.test(k), b5t = new Set(B5.map((x) => x.text));
       for (const [k, v] of Object.entries(C1)) if (v != null && !(v >= 0 && v <= 99)) flag(LG, 'C1 ngoài khoảng 0–98/99', 'Cao', `${short(k)}: C1=${v}`);
       for (const [q, map, ok] of [['C2', C2, (c) => c !== 0], ['C3', C3, (c) => c !== 0 && c !== 99]])
         for (const k of Object.keys(map)) if (k in C1 && C1[k] != null && !ok(C1[k])) flag(LG, `${q} hỏi sai thẻ (theo C1)`, 'Cao', `${short(k)}: C1=${C1[k]} vẫn có ${q}`);
@@ -149,12 +144,11 @@
       }
       const c5v = Object.values(C5);
       for (const k of Object.keys(D3)) if ((D2[k] || []).includes(96)) flag(LG, 'D3 hỏi thẻ D2 = Ngành nào cũng được', 'Cao', short(k));
-      // D4/D5 so trong cùng một vòng (cùng vị trí); bỏ qua vòng của vị trí đã bỏ (đã có cờ riêng)
+      // D4/D5 so trong cùng một vòng (cùng vị trí); bỏ qua vòng của vị trí đã bỏ (dữ liệu ẩn)
       for (const [it, o] of Object.entries(L || {})) {
         if (!o.D4 && !o.D5) continue;
         if (isRole(it) && !b5t.has(it)) continue;
         const D4 = card1(o, 'D4'), D5 = card1(o, 'D5'), r = short(it);
-        for (const k of Object.keys(D5)) if (![1, 2].includes(D4[k])) flag(LG, 'D5 có chương trình không chấm 1–2 ở D4', 'Cao', `${r}: ${k} (D4=${D4[k] != null ? D4[k] : 'không có thẻ'})`);
         for (const [k, v] of Object.entries(D4)) if ([1, 2].includes(v) && !(k in D5)) flag(LG, 'Thiếu D5 cho chương trình D4 1–2', 'Cao', `${r}: ${k}`);
       }
       if ((a.D7 || a.D8) && ![3, 4, 5].includes(D6)) flag(LG, 'D7/D8 hỏi sai base D6', 'Cao', `D6=${D6}`);
@@ -185,7 +179,8 @@
       for (const [k, v] of Object.entries(C1)) if (v != null && v >= 30 && v <= 98 && (A10 || 0) <= 3) flag(RG, 'Tuyển ≥ 30 người mới/12 tháng ở công ty < 200 người', 'Trung bình', `${short(k)}: C1=${v}, A10=${A10}`);
       const totC5 = c5v.reduce((s, v) => s + (C5_MID[v] || 0), 0);
       if ((A10 === 1 || A10 === 2) && totC5 > 20) flag(RG, 'Dự kiến tuyển > 20 người mới/năm ở công ty < 50 người', 'Trung bình', `≈${Math.round(totC5)} người/năm`);
-      for (const [it, o] of Object.entries(L || {})) {   // C3a hỏi theo từng vị trí (bản cũ của bảng hỏi đặt tên biến Q_28)
+      for (const [it, o] of Object.entries(L || {})) {   // C3a (bỏ qua vòng của vị trí không còn ở B5)
+        if (isRole(it) && !b5t.has(it)) continue;   // C3a hỏi theo từng vị trí (bản cũ của bảng hỏi đặt tên biến Q_28)
         const c3a = Object.values(o.C3a || o.Q_28 || {}).filter((v) => v && v[0]).map((v) => v[0].code);
         if (c3a.length >= 5 && new Set(c3a).size === 1 && ['1', '5'].includes(c3a[0])) flag(RG, 'C3a chấm cùng mức cực (toàn 1 hoặc toàn 5)', 'Thấp', `${short(it)}: tất cả = ${c3a[0]}`);
       }
