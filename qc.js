@@ -25,23 +25,30 @@
   function answersOf(el) {
     return kids(kid(el, 'Answers'), 'Answer').map((x) => ({code: kt(x, 'Code'), text: kt(x, 'Text'), oth: kt(x, 'OtherSpec')}));
   }
+  // Tên vòng lặp (ChapterIterationName) của chương gần nhất bao quanh câu hỏi, ví dụ "RF01_…" / "Vị trí khác 1:"
+  function iterOf(q) {
+    for (let p = q.parentElement; p; p = p.parentElement) if (p.tagName === 'Chapter') { const n = kt(p, 'ChapterIterationName'); if (n) return n; }
+    return '';
+  }
   function parseSubject(s) {
     const m = {};
     for (const c of s.children) if (c.tagName !== 'Chapter') m[c.getAttribute('Field') || c.tagName] = c.textContent;
-    const a = {}, times = [];
+    const a = {}, L = {}, times = [];
     for (const q of s.getElementsByTagName('Question')) {
-      const v = kt(q, 'Variable'), qt = kt(q, 'QType'), t = kt(q, 'AnsweredTimeStamp');
+      const v = kt(q, 'Variable'), qt = kt(q, 'QType'), t = kt(q, 'AnsweredTimeStamp'), it = iterOf(q);
       if (t) times.push(new Date(t));
-      if (qt === 'eqtAmerican') { const an = answersOf(q)[0]; a[v] = {code: an ? an.code : null, text: kt(q, 'QuestionAnswer'), oth: an ? an.oth : null}; }
-      else if (qt === 'eqtMultiSelect') a[v] = answersOf(q);
+      let val;
+      if (qt === 'eqtAmerican') { const an = answersOf(q)[0]; val = {code: an ? an.code : null, text: kt(q, 'QuestionAnswer'), oth: an ? an.oth : null}; }
+      else if (qt === 'eqtMultiSelect') val = answersOf(q);
       else {
-        const d = {};
+        val = {};
         for (const tp of kids(kid(q, 'Topics'), 'Topic')) {
-          const k = kt(tp, 'Text');
-          d[k] = (qt === 'eqtMultiNumeric' || qt === 'eqtMultiText') ? kt(tp, 'TopicAnswer') : answersOf(tp);
+          const tx = kt(tp, 'Text'), k = it ? String(tx || '').split('_')[0].slice(0, 40) : tx;
+          val[k] = (qt === 'eqtMultiNumeric' || qt === 'eqtMultiText') ? kt(tp, 'TopicAnswer') : answersOf(tp);
         }
-        a[v] = d;
       }
+      // Câu hỏi lặp theo từng vị trí (C3a, D4/D5) giữ riêng từng vòng: L[vị trí][biến]
+      if (it) { if (t) (L[it] = L[it] || {})[v] = val; } else a[v] = val;
     }
     times.sort((x, y) => x - y);
     const loops = [];
@@ -49,7 +56,7 @@
       const it = kt(ch, 'ChapterIterationName');
       if (it && kids(kid(ch, 'Questions'), 'Question').some((q) => kt(q, 'AnsweredTimeStamp'))) loops.push([kt(ch, 'ChapterName') || '', it]);
     }
-    return {m, a, times, loops};
+    return {m, a, L, times, loops};
   }
   const code = (a, q) => { const v = a[q]; return v && !Array.isArray(v) && v.code != null && v.code !== '' ? int(v.code) : null; };
   const codes = (a, q) => (a[q] || []).filter((x) => x.code).map((x) => int(x.code));
@@ -65,7 +72,7 @@
     for (const s of doc.getElementsByTagName('Subject')) {
       if (!s.querySelector(':scope > [Field="SbjNum"]')) continue;
       const p = parseSubject(s);
-      subs.push({m: p.m, a: p.a, loops: p.loops, times: p.times.length > 1 ? [+p.times[0], +p.times[p.times.length - 1]] : []});
+      subs.push({m: p.m, a: p.a, L: p.L, loops: p.loops, times: p.times.length > 1 ? [+p.times[0], +p.times[p.times.length - 1]] : []});
     }
     return runList(subs);
   }
@@ -76,7 +83,7 @@
     const phones = new Map(), companies = new Map(), streets = new Map();
     const push = (map, k, v) => { if (!map.has(k)) map.set(k, []); map.get(k).push(v); };
 
-    for (const {m, a, times, loops} of subs) {
+    for (const {m, a, L, times, loops} of subs) {
       if (m.Complete && m.Complete !== 'True') continue;
       if (!KEEP_STATUS.test((m.Status || '').trim())) continue;   // chỉ lấy bài Approved / Requires Approval
       const sid = m.SbjNum, nam = m.SbjNam || '';
@@ -99,7 +106,7 @@
       for (const [k, v] of Object.entries(a.C1 || {})) C1[k] = /^-?\d+$/.test(String(v || '').trim()) ? int(String(v).trim()) : null;
       const C2 = card1(a, 'C2'), C3 = card1(a, 'C3'), C4 = card1(a, 'C4'), C5 = card1(a, 'C5');
       const C6 = cardm(a, 'C6'), D2 = cardm(a, 'D2'), D3 = a.D3 || {};
-      const D4 = card1(a, 'D4'), D5 = card1(a, 'D5'), D6 = code(a, 'D6');
+      const D6 = code(a, 'D6');
       const E1 = card1(a, 'E1'), E2 = cardm(a, 'E2'), F1 = card1(a, 'F1'), F2 = card1(a, 'F2');
 
       // ---------- 1. LOGIC GIỮA CÁC CÂU ----------
@@ -142,8 +149,14 @@
       }
       const c5v = Object.values(C5);
       for (const k of Object.keys(D3)) if ((D2[k] || []).includes(96)) flag(LG, 'D3 hỏi thẻ D2 = Ngành nào cũng được', 'Cao', short(k));
-      for (const k of Object.keys(D5)) if (![1, 2].includes(D4[k])) flag(LG, 'D5 có chương trình không chấm 1–2 ở D4', 'Cao', `${short(k).slice(0, 40)} (D4=${D4[k] != null ? D4[k] : 'không có thẻ'})`);
-      for (const [k, v] of Object.entries(D4)) if ([1, 2].includes(v) && !(k in D5)) flag(LG, 'Thiếu D5 cho chương trình D4 1–2', 'Cao', short(k).slice(0, 30));
+      // D4/D5 so trong cùng một vòng (cùng vị trí); bỏ qua vòng của vị trí đã bỏ (đã có cờ riêng)
+      for (const [it, o] of Object.entries(L || {})) {
+        if (!o.D4 && !o.D5) continue;
+        if (isRole(it) && !b5t.has(it)) continue;
+        const D4 = card1(o, 'D4'), D5 = card1(o, 'D5'), r = short(it);
+        for (const k of Object.keys(D5)) if (![1, 2].includes(D4[k])) flag(LG, 'D5 có chương trình không chấm 1–2 ở D4', 'Cao', `${r}: ${k} (D4=${D4[k] != null ? D4[k] : 'không có thẻ'})`);
+        for (const [k, v] of Object.entries(D4)) if ([1, 2].includes(v) && !(k in D5)) flag(LG, 'Thiếu D5 cho chương trình D4 1–2', 'Cao', `${r}: ${k}`);
+      }
       if ((a.D7 || a.D8) && ![3, 4, 5].includes(D6)) flag(LG, 'D7/D8 hỏi sai base D6', 'Cao', `D6=${D6}`);
       if ([3, 4, 5].includes(D6) && !a.D8) flag(LG, 'Thiếu D8 khi D6 = 3–5', 'Cao', `D6=${D6}`);
       for (const [k, v] of Object.entries(a.D7 || {})) {
@@ -172,8 +185,10 @@
       for (const [k, v] of Object.entries(C1)) if (v != null && v >= 30 && v <= 98 && (A10 || 0) <= 3) flag(RG, 'Tuyển ≥ 30 người mới/12 tháng ở công ty < 200 người', 'Trung bình', `${short(k)}: C1=${v}, A10=${A10}`);
       const totC5 = c5v.reduce((s, v) => s + (C5_MID[v] || 0), 0);
       if ((A10 === 1 || A10 === 2) && totC5 > 20) flag(RG, 'Dự kiến tuyển > 20 người mới/năm ở công ty < 50 người', 'Trung bình', `≈${Math.round(totC5)} người/năm`);
-      const c3a = Object.values(a.Q_28 || {}).filter((v) => v && v[0]).map((v) => v[0].code);
-      if (c3a.length >= 5 && new Set(c3a).size === 1 && ['1', '5'].includes(c3a[0])) flag(RG, 'C3a chấm cùng mức cực (toàn 1 hoặc toàn 5)', 'Thấp', `Tất cả = ${c3a[0]}`);
+      for (const [it, o] of Object.entries(L || {})) {   // C3a hỏi theo từng vị trí (bản cũ của bảng hỏi đặt tên biến Q_28)
+        const c3a = Object.values(o.C3a || o.Q_28 || {}).filter((v) => v && v[0]).map((v) => v[0].code);
+        if (c3a.length >= 5 && new Set(c3a).size === 1 && ['1', '5'].includes(c3a[0])) flag(RG, 'C3a chấm cùng mức cực (toàn 1 hoặc toàn 5)', 'Thấp', `${short(it)}: tất cả = ${c3a[0]}`);
+      }
       for (const q of ['D1', 'D2', 'D3']) {
         const vals = {};
         for (const [k, v] of Object.entries(a[q] || {})) { const t = (v || []).filter((x) => x.oth).map((x) => norm(x.oth)).sort(); if (t.length) vals[k] = t; }
