@@ -232,9 +232,11 @@
     // So từng cặp bài: trùng đáp viên (cùng tên + công ty gần giống) và câu trả lời gần như giống hệt
     for (let x = 0; x < people.length; x++) for (let y = x + 1; y < people.length; y++) {
       const P = people[x], Q = people[y];
-      if (P.name.length >= 6 && P.name === Q.name && P.comp.size && Q.comp.size) {
-        const inter = [...P.comp].filter((t) => Q.comp.has(t)).length;
-        if (inter / Math.min(P.comp.size, Q.comp.size) >= 0.5) {
+      // cùng công ty: tên công ty (đã bỏ từ chung) trùng ít nhất một nửa số từ của tên ngắn hơn
+      const sameComp = P.comp.size > 0 && Q.comp.size > 0 &&
+        [...P.comp].filter((t) => Q.comp.has(t)).length / Math.min(P.comp.size, Q.comp.size) >= 0.5;
+      if (P.name.length >= 6 && P.name === Q.name && sameComp) {
+        {
           addf([P.sid], 'Trùng đáp viên (cùng tên, cùng công ty)', 'Cao', () => 'Trùng với ' + Q.sid);
           addf([Q.sid], 'Trùng đáp viên (cùng tên, cùng công ty)', 'Cao', () => 'Trùng với ' + P.sid);
         }
@@ -243,7 +245,7 @@
       let both = 0, same = 0;
       for (const k of P.keys) if (k in Q.vec) { both++; if (P.vec[k] === Q.vec[k]) same++; }
       const total = P.keys.length + Q.keys.length - both;
-      if (total >= 60 && same >= 0.85 * total) {
+      if (!sameComp && total >= 60 && same >= 0.85 * total) {   // cùng công ty thì trả lời giống nhau là bình thường
         const sim = same / total;
         {
           const d = (o) => `Giống ${Math.round(sim * 100)}% câu trả lời với bài ${o}`;
