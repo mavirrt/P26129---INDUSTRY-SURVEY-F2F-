@@ -80,7 +80,23 @@
   // Đường mới: danh sách bài thu gọn (QC_Data). times = [mốc đầu, mốc cuối] (ms) hoặc [] nếu <2 mốc.
   function runList(subs) {
     const interviews = [], flags = [];
-    const phones = new Map(), companies = new Map(), streets = new Map();
+    const phones = new Map(), people = [];
+    // Tên công ty bỏ các từ chung (công ty, TNHH, cổ phần…) để so trùng
+    const COMP_STOP = new Set(['cong', 'ty', 'cty', 'congty', 'tnhh', 'co', 'phan', 'cp', 'ctcp', 'mtv', 'tm', 'dv', 'sx', 'xnk', 'thuong', 'mai', 'dich', 'vu', 'san', 'xuat', 'va', 'viet', 'nam', 'vn', 'vietnam', 'tap', 'doan', 'chi', 'nhanh', 'jsc', 'ltd', 'co.', 'group', 'mot', 'thanh', 'vien', 'trach', 'nhiem', 'huu', 'han']);
+    const compTokens = (c) => new Set(norm(c).split(/[^a-z0-9]+/).filter((t) => t.length >= 2 && !COMP_STOP.has(t)));
+    // Véc-tơ câu trả lời đóng (không gồm thông tin cá nhân) để so hai bài giống nhau
+    const answerVec = (a, L) => {
+      const out = {}, cs = (l) => l.map((x) => x.code).sort().join(',');
+      for (const [q, v] of Object.entries(a)) {
+        if (['Q_6', 'Q_64', 'Q_65', 'S0'].includes(q) || !v) continue;
+        if (Array.isArray(v)) out[q] = cs(v);
+        else if ('code' in v) out[q] = v.code;
+        else for (const [k, x] of Object.entries(v)) out[q + '|' + k.slice(0, 6)] = Array.isArray(x) ? cs(x) : x;
+      }
+      for (const [it, o] of Object.entries(L || {})) for (const [q, v] of Object.entries(o))
+        if (v && !Array.isArray(v) && !('code' in v)) for (const [k, x] of Object.entries(v)) out[q + '|' + it.slice(0, 6) + '|' + k] = Array.isArray(x) ? cs(x) : x;
+      return out;
+    };
     const push = (map, k, v) => { if (!map.has(k)) map.set(k, []); map.get(k).push(v); };
 
     for (const {m, a, L, times, loops} of subs) {
@@ -88,17 +104,17 @@
       if (!KEEP_STATUS.test((m.Status || '').trim())) continue;   // chỉ lấy bài Approved / Requires Approval
       const sid = m.SbjNum, nam = m.SbjNam || '';
       const test = /^(STGTester|RMIT)$/i.test(nam.trim()) || m.Test === 'True';   // bài test: tài khoản STGTester, RMIT hoặc cờ Test
-      const pvv = test ? 'TEST' : (nam.length >= 3 && /^\d+$/.test(nam) ? nam.slice(0, -1) : (nam || '?'));
+      const bch = test ? 'TEST' : (nam.trim() || '?');   // SbjNam = mã BCH (dữ liệu không có mã PVV)
       const city = m.CustomData1 || '?';
       const st = new Date(new Date(m.VStart).getTime() + 7 * 3600e3);
       const minutes = times.length > 1 ? Math.round((times[times.length - 1] - times[0]) / 6000) / 10 : null;
       const Q6 = a.Q_6 || {};
       const phone = (info(Q6, 'điện thoại') || '').replace(/\D/g, ''), comp = (info(Q6, 'công ty') || '').trim(), addr = info(Q6, 'địa chỉ');
-      const row = {id: sid, pvv, city, date: `${st.getUTCFullYear()}-${pad(st.getUTCMonth() + 1)}-${pad(st.getUTCDate())}`, start: `${pad(st.getUTCHours())}:${pad(st.getUTCMinutes())}`,
+      const row = {id: sid, bch, city, date: `${st.getUTCFullYear()}-${pad(st.getUTCMonth() + 1)}-${pad(st.getUTCDate())}`, start: `${pad(st.getUTCHours())}:${pad(st.getUTCMinutes())}`,
         minutes, sessions: int(m.NumberOfSessions) || 1, status: m.Status, test, a1: (a.A1 || {}).text || null,
         a4: code(a, 'A4'), a7: code(a, 'A7'), a8: code(a, 'A8'), a10: code(a, 'A10'), a11: code(a, 'A11'), a2: code(a, 'A2')};
       const F = [];
-      const flag = (group, check, severity, detail) => F.push({id: sid, pvv, city, group, check, severity, detail});
+      const flag = (group, check, severity, detail) => F.push({id: sid, bch, city, group, check, severity, detail});
 
       const [A1, A2, A3, A4, A5, A6, A10, A7, A8] = ['A1', 'A2', 'A3', 'A4', 'A5', 'A6', 'A10', 'A7', 'A8'].map((q) => code(a, q));
       const A9 = codes(a, 'A9'), B1 = a.B1 || [], B5 = a.B5 || [];
@@ -200,10 +216,9 @@
       if (!test) {
         if (phone && phone.length !== 10) flag(RG, 'SĐT đáp viên không đủ 10 số', 'Trung bình', `${phone.length} số`);
         if (phone) push(phones, phone, sid);
-        if (comp) push(companies, norm(comp), sid);
-        let stn = norm(addr).replace(/^[\w\/\-\.]*\d[\w\/\-\.]*\s*/, '');
-        stn = stn.split(/,|\bp\b|\bphuong\b|\bquan\b|\bq\./)[0].trim();
-        if (stn.length >= 4) push(streets, pvv + '|' + stn, sid);
+        const phone2 = (info(a.Q_64 || {}, 'điện thoại') || '').replace(/\D/g, '');
+        if (phone && phone2 && phone2 !== phone) flag(RG, 'SĐT nhận quà khác SĐT đáp viên', 'Thấp', `Q_6: ${phone} · nhận quà: ${phone2}`);
+        people.push({sid, name: norm(info(Q6, 'họ') || ''), comp: compTokens(comp), vec: answerVec(a, L)}); people[people.length - 1].keys = Object.keys(people[people.length - 1].vec);
         if (city !== '?' && row.a1 && norm(city).slice(0, 6) !== norm(row.a1).slice(0, 6)) flag(RG, 'Link thành phố khác A1', 'Trung bình', `Link ${city}, A1 ${row.a1}`);
       }
       row.b1_n = B1.length; row.b1_other = oth.length;
@@ -211,11 +226,32 @@
     }
 
     const byid = Object.fromEntries(interviews.map((r) => [r.id, r]));
-    const addf = (ids, check, sev, detail) => { for (const i of ids) flags.push({id: i, pvv: byid[i].pvv, city: byid[i].city, group: RG, check, severity: sev, detail: detail(i)}); };
+    const addf = (ids, check, sev, detail) => { for (const i of ids) flags.push({id: i, bch: byid[i].bch, city: byid[i].city, group: RG, check, severity: sev, detail: detail(i)}); };
     const others = (ids, i) => ids.filter((x) => x !== i).join(', ');
     for (const ids of phones.values()) if (ids.length > 1) addf(ids, 'Trùng SĐT đáp viên với bài khác', 'Cao', (i) => 'Trùng với ' + others(ids, i));
-    for (const ids of companies.values()) if (ids.length > 1 && new Set(ids.map((i) => byid[i].pvv)).size === 1) addf(ids, 'Cùng PVV phỏng vấn nhiều người cùng công ty', 'Thấp', (i) => `${ids.length} bài cùng một công ty: ` + others(ids, i));
-    for (const ids of streets.values()) if (ids.length > 1) addf(ids, 'Cùng PVV, nhiều đáp viên ở cùng tên đường', 'Trung bình', (i) => `${ids.length} bài cùng tên đường: ` + others(ids, i));
+    // So từng cặp bài: trùng đáp viên (cùng tên + công ty gần giống) và câu trả lời gần như giống hệt
+    for (let x = 0; x < people.length; x++) for (let y = x + 1; y < people.length; y++) {
+      const P = people[x], Q = people[y];
+      if (P.name.length >= 6 && P.name === Q.name && P.comp.size && Q.comp.size) {
+        const inter = [...P.comp].filter((t) => Q.comp.has(t)).length;
+        if (inter / Math.min(P.comp.size, Q.comp.size) >= 0.5) {
+          addf([P.sid], 'Trùng đáp viên (cùng tên, cùng công ty)', 'Cao', () => 'Trùng với ' + Q.sid);
+          addf([Q.sid], 'Trùng đáp viên (cùng tên, cùng công ty)', 'Cao', () => 'Trùng với ' + P.sid);
+        }
+      }
+      // số khoá chung = |P| + |Q| - |P ∩ Q|; chỉ đếm trên khoá của P
+      let both = 0, same = 0;
+      for (const k of P.keys) if (k in Q.vec) { both++; if (P.vec[k] === Q.vec[k]) same++; }
+      const total = P.keys.length + Q.keys.length - both;
+      if (total >= 60 && same >= 0.85 * total) {
+        const sim = same / total;
+        {
+          const d = (o) => `Giống ${Math.round(sim * 100)}% câu trả lời với bài ${o}`;
+          addf([P.sid], 'Hai bài trả lời gần như giống hệt nhau', 'Cao', () => d(Q.sid));
+          addf([Q.sid], 'Hai bài trả lời gần như giống hệt nhau', 'Cao', () => d(P.sid));
+        }
+      }
+    }
     for (const r of interviews) {
       const fs = flags.filter((f) => f.id === r.id);
       r.n_flags = fs.length; r.n_high = fs.filter((f) => f.severity === 'Cao').length; r.score = fs.reduce((s, f) => s + SEVW[f.severity], 0);

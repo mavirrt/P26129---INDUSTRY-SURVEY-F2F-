@@ -68,12 +68,11 @@ details summary{cursor:pointer;color:var(--muted)}details li{margin:5px 0}
   <div class="fin">
     <div class="tabs" role="tablist"><button type="button" role="tab" data-tab="quota" class="act">Quota</button><button type="button" role="tab" data-tab="loi">Báo lỗi <span id="tab-n" class="cnt"></span></button></div>
     <select id="f-city"><option value="">Mọi thành phố</option></select>
-    <select id="f-pvv"><option value="">Mọi PVV</option></select>
     <select id="f-date"><option value="">Mọi ngày</option></select>
     <select id="f-group"><option value="">Mọi nhóm check</option><option>Logic giữa câu</option><option>So với thực tế</option></select>
     <select id="f-sev"><option value="">Mọi mức độ</option><option>Cao</option><option>Trung bình</option><option>Thấp</option><option>Theo dõi</option></select>
     <select id="f-check"><option value="">Mọi loại lỗi</option></select>
-    <input id="f-id" placeholder="Mã bài (SbjNum)" size="15">
+    <input id="f-id" placeholder="Mã bài hoặc mã BCH" size="18">
     <button id="f-clear" type="button">Xoá lọc</button>
     <span id="f-note"></span>
   </div>
@@ -113,26 +112,16 @@ details summary{cursor:pointer;color:var(--muted)}details li{margin:5px 0}
     <div class="hbar" id="checks"></div>
   </section>
   <section class="card">
-    <h2>So sánh giữa các PVV</h2>
-    <p class="sub">Mã PVV lấy từ SbjNam (bỏ chữ số cuối, ví dụ 1271–1279 là PVV 127). Màu đỏ: cao hơn hẳn mức chung. Bấm tiêu đề cột để sắp xếp.</p>
-    <div class="tw"><table id="pvv"><thead><tr>
-      <th class="sort" data-k="pvv">PVV</th><th class="sort" data-k="city">Thành phố</th><th class="n sort" data-k="n">Số bài</th>
-      <th class="n sort" data-k="avg_min">TB phút</th><th class="n sort" data-k="short">Bài &lt; 25 phút</th>
-      <th class="n sort" data-k="pct_high">% bài lỗi Cao</th><th class="n sort" data-k="flags_per_iv">Lỗi / bài</th>
-      <th class="n sort" data-k="dk_avg">“Không rõ” / bài</th><th class="n sort" data-k="b1_avg">B1 TB vị trí</th><th>Lỗi hay gặp nhất</th>
-    </tr></thead><tbody></tbody></table></div>
-  </section>
-  <section class="card">
     <h2>Danh sách lỗi chi tiết</h2>
     <p class="sub">Theo bộ lọc ở đầu trang. Sắp theo mức độ.</p>
     <p class="sub">Đang hiện <b id="d-count">—</b> lỗi.</p>
-    <div class="tw"><table id="detail"><thead><tr><th>Mã bài</th><th>PVV</th><th>Thành phố</th><th>Mức độ</th><th>Nhóm</th><th>Lỗi</th><th>Chi tiết</th></tr></thead><tbody></tbody></table></div>
+    <div class="tw"><table id="detail"><thead><tr><th>Mã bài</th><th>Mã BCH</th><th>Thành phố</th><th>Mức độ</th><th>Nhóm</th><th>Lỗi</th><th>Chi tiết</th></tr></thead><tbody></tbody></table></div>
   </section>
   <details class="card">
     <summary>Các check đang chạy và ngưỡng</summary>
     <ul>
       <li><b>Logic giữa câu:</b> lẽ ra bị screen out (A1, A2, A3, A5, A6, A9, A10, B4 = Không rõ); sai nhánh A4 → A5/A6; B1 dưới 3 vị trí; B5 không đúng 3 hoặc ngoài B1; C1 ngoài 0–98/99; C2/C3 hỏi sai thẻ theo C1; C1 lớn hơn hẳn quy mô B4 (gấp hơn 2 lần và hơn ít nhất 5 người); C6 so với C4; D3 khi D2 = 96; D5 so với D4; D7/D8 so với D6; D7 chỉ nhập 1 ngành (không tính khi đã ghi “X kết hợp Y”, “X và Y”…) hoặc 2 ngành trùng nhau; E2 so với E1; module H sai base; phòng ban (B4) lớn hơn công ty (A10); F2 so với C2.</li>
-      <li><b>So với thực tế:</b> phỏng vấn dưới 25 phút; bắt đầu trước 7h hoặc sau 22h; lương khởi điểm từ 40 triệu; tuyển từ 30 người mới/12 tháng ở công ty dưới 200 người; dự kiến tuyển trên 20 người mới/năm ở công ty dưới 50 người; C3a chấm toàn 1 hoặc toàn 5; D1–D3 quá ngắn hoặc vô nghĩa; D1 cùng một chức danh cụ thể cho mọi vị trí; từ 6 câu “Không rõ”; SĐT không đủ 10 số; trùng SĐT với bài khác; cùng PVV phỏng vấn nhiều người cùng công ty hoặc cùng tên đường; link thành phố khác A1.</li>
+      <li><b>So với thực tế:</b> phỏng vấn dưới 25 phút; bắt đầu trước 7h hoặc sau 22h; lương khởi điểm từ 40 triệu; tuyển từ 30 người mới/12 tháng ở công ty dưới 200 người; dự kiến tuyển trên 20 người mới/năm ở công ty dưới 50 người; C3a chấm toàn 1 hoặc toàn 5; D1–D3 quá ngắn hoặc vô nghĩa; D1 cùng một chức danh cụ thể cho mọi vị trí; từ 6 câu “Không rõ”; SĐT không đủ 10 số; trùng SĐT với bài khác; SĐT nhận quà khác SĐT đáp viên; trùng đáp viên (cùng tên, cùng công ty); hai bài giống nhau từ 85% câu trả lời đóng trở lên; link thành phố khác A1. Dữ liệu không có mã PVV nên không so theo PVV (SbjNam là mã BCH).</li>
       <li><b>Không báo lỗi vì vẫn hợp lý:</b> mở bài nhiều phiên; phỏng vấn dài; C1 hơi lớn hơn B4 (có thể do nghỉ việc, tuyển thay); quản lý có kế hoạch tuyển nhưng không tuyển người mới tốt nghiệp; nhân viên tự quyết tuyển ở công ty nhỏ; 3–5 năm kinh nghiệm mà là chủ DN/GĐ; C3a chấm cùng một mức 2–4; D1 dùng chức danh theo cấp bậc (nhân viên, trưởng phòng…) cho mọi vị trí; D2/D3 cùng ngành cho mọi vị trí. B1 dùng 2–3 ô Khác chỉ theo dõi ở bảng quota. Câu trả lời đã bị ẩn khi PVV sửa bài (vòng C3a/D4/D5 của vị trí không còn ở B5, D5 của chương trình đã đổi D4 lên 3–5): SurveyToGo không hiện nhưng vẫn giữ trong file xuất – trang QC bỏ qua, khi xử lý số liệu cần lọc ra.</li>
       <li><b>Quota</b> lấy theo file “P26129 - INDUSTRY SURVEY F2F - Quota All City 20Nov.xlsx”: thành phố HCM 200, HN 200, ĐN 50; chia theo thành phố cho A2, A4, A7, A8, A10, B1; tối thiểu mỗi code IT (6/7/8) là 2, mỗi code xây dựng (16/17) là 6, mỗi job A7 còn lại là 5; tỷ lệ loại hình sở hữu A11 tính trong từng ngành A8.</li>
       <li><b>Mức độ:</b> Cao = gần như chắc chắn sai, cần sửa hoặc gọi lại · Trung bình = nghi vấn, cần kiểm tra · Thấp = lưu ý · Theo dõi = để theo dõi quota.</li>
@@ -268,7 +257,7 @@ function showTab(t) {
 }
 document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => showTab(b.dataset.tab));
 showTab(location.hash.slice(1));
-const FILTERS = ['#f-city', '#f-pvv', '#f-date', '#f-group', '#f-sev', '#f-check', '#f-id'];
+const FILTERS = ['#f-city', '#f-date', '#f-group', '#f-sev', '#f-check', '#f-id'];
 let DATA = null;
 function rerender() { if (DATA) render(DATA.I, DATA.F); }
 function setFilter(sel, v) { $(sel).value = v; rerender(); }
@@ -277,14 +266,13 @@ $('#f-clear').onclick = () => { FILTERS.forEach(s => $(s).value = ''); rerender(
 function render(I, F) {
   DATA = {I, F};
   const cityOf = r => r.a1 || r.city;
-  const ivAll = I.rows.filter(r => !r.test), flAll = F.rows.filter(f => f.pvv !== 'TEST');
+  const ivAll = I.rows.filter(r => !r.test), flAll = F.rows.filter(f => f.bch !== 'TEST');
   const opts = (sel, vals, sort = true) => { const el = $(sel), keep = el.value; while (el.options.length > 1) el.remove(1); let v = [...new Set(vals)]; if (sort) v.sort(); for (const x of v) el.add(new Option(x, x)); el.value = [...el.options].some(o => o.value === keep) ? keep : ''; };
   opts('#f-city', CITIES.filter(c => ivAll.some(r => cityOf(r) === c)), false);
-  opts('#f-pvv', ivAll.filter(r => !$('#f-city').value || cityOf(r) === $('#f-city').value).map(r => r.pvv).sort((a, b) => a.localeCompare(b, 'vi', {numeric: true})), false);
   opts('#f-date', ivAll.map(r => r.date).sort().reverse(), false); opts('#f-check', flAll.map(f => f.check));
   const v = Object.fromEntries(FILTERS.map(s => [s.slice(3), $(s).value.trim()]));
   FILTERS.forEach(s => $(s).classList.toggle('on', !!$(s).value.trim()));
-  const iv = ivAll.filter(r => (!v.city || cityOf(r) === v.city) && (!v.pvv || r.pvv === v.pvv) && (!v.date || r.date === v.date) && (!v.id || r.id.includes(v.id)));
+  const iv = ivAll.filter(r => (!v.city || cityOf(r) === v.city) && (!v.date || r.date === v.date) && (!v.id || r.id.includes(v.id) || r.bch.includes(v.id)));
   // qc.js chỉ giữ bài Approved / Requires Approval, nên mọi bài ở đây đều được tính
   const ivQ = iv;
   const ids = new Set(iv.map(r => r.id));
@@ -320,42 +308,9 @@ function render(I, F) {
     t.onclick = b.onclick = () => { setFilter('#f-check', c.check); $('#detail').scrollIntoView({behavior: 'smooth'}); };
   }
 
-  // By PVV
-  const byP = new Map(); for (const r of iv) { if (!byP.has(r.pvv)) byP.set(r.pvv, []); byP.get(r.pvv).push(r); }
-  let pvv = [...byP].map(([p, rs]) => {
-    const f = fl.filter(x => x.pvv === p && x.severity !== 'Theo dõi');
-    const cnt = {}; for (const x of f) cnt[x.check] = (cnt[x.check] || 0) + 1;
-    const top = Object.entries(cnt).sort((a, b) => b[1] - a[1])[0];
-    const m = rs.map(r => r.minutes).filter(x => x != null);
-    return {pvv: p, city: rs[0].city, n: rs.length, avg_min: m.length ? Math.round(mean(m)) : null,
-      short: rs.filter(r => r.minutes != null && r.minutes < 25).length,
-      pct_high: Math.round(rs.filter(r => r.n_high > 0).length / rs.length * 100),
-      flags_per_iv: r1(fl.filter(x => x.pvv === p).length / rs.length),
-      dk_avg: r1(mean(rs.map(r => r.dont_know))), b1_avg: r1(mean(rs.map(r => r.b1_n))), top: top ? top[0] : ''};
-  });
-  const A = {pct_high: mean(pvv.map(r => r.pct_high)), fpi: mean(pvv.map(r => r.flags_per_iv)), dk: mean(pvv.map(r => r.dk_avg))};
-  let sortK = 'flags_per_iv', sortD = -1;
-  function drawPvv() {
-    pvv.sort((a, b) => (a[sortK] > b[sortK] ? 1 : a[sortK] < b[sortK] ? -1 : 0) * sortD);
-    const tb = $('#pvv tbody'); tb.replaceChildren();
-    for (const r of pvv) {
-      const tr = tb.insertRow();
-      const c0 = td(tr, r.pvv); c0.style.cursor = 'pointer'; c0.style.textDecoration = 'underline'; c0.onclick = () => { setFilter('#f-pvv', r.pvv); };
-      td(tr, r.city); td(tr, r.n, 'n');
-      td(tr, r.avg_min, 'n' + (r.avg_min != null && r.avg_min < 35 ? ' hot' : ''));
-      td(tr, r.short, 'n' + (r.short > 0 ? ' hot' : ''));
-      td(tr, r.pct_high + '%', 'n' + (r.pct_high > Math.max(A.pct_high * 1.5, 20) ? ' hot' : ''));
-      td(tr, r.flags_per_iv, 'n' + (r.flags_per_iv > A.fpi * 1.5 ? ' hot' : r.flags_per_iv > A.fpi ? ' warm' : ''));
-      td(tr, r.dk_avg, 'n' + (r.dk_avg > Math.max(A.dk * 2, 2) ? ' hot' : ''));
-      td(tr, r.b1_avg, 'n'); td(tr, r.top);
-    }
-  }
-  document.querySelectorAll('#pvv th.sort').forEach(th => th.onclick = () => { const k = th.dataset.k; sortD = sortK === k ? -sortD : -1; sortK = k; drawPvv(); });
-  drawPvv();
-  const worst = [...pvv].sort((a, b) => b.flags_per_iv - a.flags_per_iv).filter(r => r.flags_per_iv > 0).slice(0, 3);
   $('#lead').replaceChildren();
   const bh = document.createElement('b'); bh.textContent = nHigh;
-  $('#lead').append(bh, ` trên ${iv.length} bài có ít nhất một lỗi mức Cao. PVV cần xem trước: `, worst.length ? worst.map(r => `${r.pvv} (${r.flags_per_iv} lỗi/bài)`).join(', ') : 'chưa có', '.');
+  $('#lead').append(bh, ` trên ${iv.length} bài có ít nhất một lỗi mức Cao.`);
 
   // City (theo A1, nếu thiếu thì theo link)
   const ct = $('#city tbody'); ct.replaceChildren();
@@ -389,12 +344,12 @@ function render(I, F) {
   }
 
   // Detail
-  const rows = [...fl].sort((a, b) => SEVW[b.severity] - SEVW[a.severity] || a.pvv.localeCompare(b.pvv) || a.id.localeCompare(b.id));
+  const rows = [...fl].sort((a, b) => SEVW[b.severity] - SEVW[a.severity] || a.id.localeCompare(b.id));
   $('#d-count').textContent = rows.length;
   const tb = $('#detail tbody'); tb.replaceChildren();
   if (!rows.length) td(tb.insertRow(), 'Không có lỗi nào với bộ lọc này.');
   for (const f of rows) {
-    const tr = tb.insertRow(); td(tr, f.id); td(tr, f.pvv); td(tr, f.city);
+    const tr = tb.insertRow(); td(tr, f.id); td(tr, f.bch); td(tr, f.city);
     const c = tr.insertCell(), p = document.createElement('span'); p.className = 'pill sev-' + f.severity.split(' ')[0]; p.textContent = f.severity; c.appendChild(p);
     td(tr, f.group); td(tr, f.check); td(tr, f.detail);
   }
