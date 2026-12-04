@@ -80,7 +80,7 @@ details summary{cursor:pointer;color:var(--muted)}details li{margin:5px 0}
 <main>
   <section class="tiles">
     <div class="card tile"><div class="lbl">Số bài hoàn thành</div><div class="val" id="k-n">—</div><div class="note" id="k-nnote">Quota tổng 450 · chỉ tính bài Approved / Requires Approval, không tính test</div></div>
-    <div class="card tile"><div class="lbl">Bài có lỗi mức Cao</div><div class="val" id="k-high">—</div><div class="note" id="k-highn">—</div></div>
+    <div class="card tile"><div class="lbl">Số bài có lỗi</div><div class="val" id="k-high">—</div><div class="note" id="k-highn">—</div></div>
     <div class="card tile"><div class="lbl">Tổng số lỗi</div><div class="val" id="k-flags">—</div><div class="note">Mọi mức độ</div></div>
     <div class="card tile"><div class="lbl">Thời lượng trung vị</div><div class="val" id="k-min">—</div><div class="note">Phút, từ câu đầu đến câu cuối</div></div>
   </section>
@@ -287,8 +287,9 @@ function render(I, F) {
   const med = mins.length ? (mins.length % 2 ? mins[(mins.length - 1) / 2] : (mins[mins.length / 2 - 1] + mins[mins.length / 2]) / 2) : null;
   $('#k-n').textContent = ivQ.length;
   $('#k-nnote').textContent = 'Quota tổng 450 · chỉ tính bài Approved / Requires Approval, không tính test';
-  $('#k-high').textContent = iv.length ? Math.round(nHigh / iv.length * 100) + '%' : '—';
-  $('#k-highn').textContent = nHigh + ' bài';
+  const nErr = new Set(fl.map(f => f.id)).size;   // bài có ít nhất một lỗi (theo bộ lọc)
+  $('#k-high').textContent = nErr;
+  $('#k-highn').textContent = iv.length ? `${Math.round(nErr / iv.length * 100)}% số bài · ${nHigh} bài có lỗi mức Cao` : '—';
   $('#k-flags').textContent = fl.length;
   $('#k-min').textContent = med == null ? '—' : Math.round(med);
 
