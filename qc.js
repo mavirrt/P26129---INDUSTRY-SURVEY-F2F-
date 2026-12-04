@@ -83,7 +83,9 @@
     const phones = new Map(), people = [];
     // Tên công ty bỏ các từ chung (công ty, TNHH, cổ phần…) để so trùng
     const COMP_STOP = new Set(['cong', 'ty', 'cty', 'congty', 'tnhh', 'co', 'phan', 'cp', 'ctcp', 'mtv', 'tm', 'dv', 'sx', 'xnk', 'thuong', 'mai', 'dich', 'vu', 'san', 'xuat', 'va', 'viet', 'nam', 'vn', 'vietnam', 'tap', 'doan', 'chi', 'nhanh', 'jsc', 'ltd', 'co.', 'group', 'mot', 'thanh', 'vien', 'trach', 'nhiem', 'huu', 'han']);
-    const compTokens = (c) => new Set(norm(c).split(/[^a-z0-9]+/).filter((t) => t.length >= 2 && !COMP_STOP.has(t)));
+    // từ chỉ loại hình (ngân hàng, bệnh viện…) không dùng để nhận ra công ty
+    const COMP_GENERIC = new Set(['ngan', 'hang', 'bank', 'benh', 'vien', 'bv', 'truong', 'dai', 'hoc', 'tong', 'ct', 'tmcp', 'chinh', 'tai', 'quoc', 'te']);
+    const compTokens = (c) => new Set(norm(c).split(/[^a-z0-9]+/).filter((t) => t.length >= 2 && !COMP_STOP.has(t) && !COMP_GENERIC.has(t)));
     // Véc-tơ câu trả lời đóng (không gồm thông tin cá nhân) để so hai bài giống nhau
     const answerVec = (a, L) => {
       const out = {}, cs = (l) => l.map((x) => x.code).sort().join(',');
@@ -217,7 +219,9 @@
         if (phone) push(phones, phone, sid);
         const phone2 = (info(a.Q_64 || {}, 'điện thoại') || '').replace(/\D/g, '');
         if (phone && phone2 && phone2 !== phone) flag(RG, 'SĐT nhận quà khác SĐT đáp viên', 'Thấp', `Q_6: ${phone} · nhận quà: ${phone2}`);
-        people.push({sid, name: norm(info(Q6, 'họ') || ''), comp: compTokens(comp), vec: answerVec(a, L)}); people[people.length - 1].keys = Object.keys(people[people.length - 1].vec);
+        people.push({sid, name: norm(info(Q6, 'họ') || ''), comp: compTokens(comp), compName: comp, vec: answerVec(a, L), phone,
+          home: norm(addr).replace(/[^a-z0-9]+/g, ' ').trim(), a8: code(a, 'A8'), a10: code(a, 'A10'), a11: code(a, 'A11')});
+        people[people.length - 1].keys = Object.keys(people[people.length - 1].vec);
         if (city !== '?' && row.a1 && norm(city).slice(0, 6) !== norm(row.a1).slice(0, 6)) flag(RG, 'Link thành phố khác A1', 'Trung bình', `Link ${city}, A1 ${row.a1}`);
       }
       row.b1_n = B1.length; row.b1_other = oth.length;
@@ -228,29 +232,54 @@
     const addf = (ids, check, sev, detail) => { for (const i of ids) flags.push({id: i, bch: byid[i].bch, city: byid[i].city, group: RG, check, severity: sev, detail: detail(i)}); };
     const others = (ids, i) => ids.filter((x) => x !== i).join(', ');
     for (const ids of phones.values()) if (ids.length > 1) addf(ids, 'Trùng SĐT đáp viên với bài khác', 'Cao', (i) => 'Trùng với ' + others(ids, i));
-    // So từng cặp bài: trùng đáp viên (cùng tên + công ty gần giống) và câu trả lời gần như giống hệt
+    // So từng cặp bài
+    const A11_LBL = {1: 'FDI', 2: 'liên doanh', 3: 'tư nhân VN', 4: 'nhà nước', 5: 'phi lợi nhuận'};
+    const VN_SYL = /^(ngh|ng|nh|ch|gh|gi|kh|ph|qu|th|tr|[bcdghklmnpqrstvx])?[aeiouy]{1,3}(ch|ng|nh|[cmnpt])?$/;
+    const df = new Map();   // số bài có từ đó trong tên công ty
+    for (const P of people) for (const t of P.comp) df.set(t, (df.get(t) || 0) + 1);
+    const homes = new Map();
+    for (const P of people) if (P.home.length >= 12) push(homes, P.home, P);
+    for (const list of homes.values()) {
+      const ph = new Set(list.map((P) => P.phone));
+      if (list.length > 1 && ph.size > 1) addf(list.map((P) => P.sid), 'Nhiều đáp viên cùng một địa chỉ nhà', 'Trung bình', (i) => 'Cùng địa chỉ với ' + others(list.map((P) => P.sid), i));
+    }
     for (let x = 0; x < people.length; x++) for (let y = x + 1; y < people.length; y++) {
       const P = people[x], Q = people[y];
-      // cùng công ty: tên công ty (đã bỏ từ chung) trùng ít nhất một nửa số từ của tên ngắn hơn
-      const sameComp = P.comp.size > 0 && Q.comp.size > 0 &&
-        [...P.comp].filter((t) => Q.comp.has(t)).length / Math.min(P.comp.size, Q.comp.size) >= 0.5;
-      if (P.name.length >= 6 && P.name === Q.name && sameComp) {
-        {
-          addf([P.sid], 'Trùng đáp viên (cùng tên, cùng công ty)', 'Cao', () => 'Trùng với ' + Q.sid);
-          addf([Q.sid], 'Trùng đáp viên (cùng tên, cùng công ty)', 'Cao', () => 'Trùng với ' + P.sid);
+      // cùng công ty: tên riêng (đã bỏ từ chung) của bên ngắn hơn nằm trọn trong bên kia, và tên đó đủ đặc trưng:
+      // có một từ không phải âm tiết tiếng Việt (Toyota, FPT, BIDV…) hoặc có ít nhất 2 từ hiếm (≤ 3 bài dùng)
+      const [A, B] = P.comp.size <= Q.comp.size ? [P.comp, Q.comp] : [Q.comp, P.comp];
+      const sameComp = A.size > 0 && [...A].every((t) => B.has(t)) &&
+        ([...A].some((t) => t.length >= 3 && !VN_SYL.test(t)) || [...A].filter((t) => (df.get(t) || 0) <= 3).length >= 2);
+      // trùng tên người đã là tín hiệu mạnh, nên công ty chỉ cần trùng một nửa số từ của tên ngắn hơn
+      const looseComp = A.size > 0 && [...A].filter((t) => B.has(t)).length / A.size >= 0.5;
+      if (P.name.length >= 6 && P.name === Q.name && looseComp) {
+        addf([P.sid], 'Trùng đáp viên (cùng tên, cùng công ty)', 'Cao', () => 'Trùng với ' + Q.sid);
+        addf([Q.sid], 'Trùng đáp viên (cùng tên, cùng công ty)', 'Cao', () => 'Trùng với ' + P.sid);
+      }
+      if (sameComp) {
+        const diff = [];
+        if (P.a11 && Q.a11 && P.a11 !== Q.a11) diff.push(`A11 ${A11_LBL[P.a11] || P.a11} / ${A11_LBL[Q.a11] || Q.a11}`);
+        if (P.a8 && Q.a8 && P.a8 !== Q.a8 && P.a8 !== 97 && Q.a8 !== 97) diff.push(`A8 ${P.a8} / ${Q.a8}`);
+        if (P.a10 && Q.a10 && Math.abs(P.a10 - Q.a10) >= 2) diff.push(`A10 ${P.a10} / ${Q.a10}`);
+        if (diff.length) {
+          const sev = P.a11 !== Q.a11 ? 'Trung bình' : 'Thấp';
+          addf([P.sid], 'Cùng công ty nhưng thông tin công ty khác nhau', sev, () => `So với bài ${Q.sid}: ${diff.join('; ')}`);
+          addf([Q.sid], 'Cùng công ty nhưng thông tin công ty khác nhau', sev, () => `So với bài ${P.sid}: ${diff.join('; ')}`);
         }
       }
-      // số khoá chung = |P| + |Q| - |P ∩ Q|; chỉ đếm trên khoá của P
+      // SĐT chỉ khác 2 số cuối (dấu hiệu số tự bịa)
+      if (P.phone.length === 10 && Q.phone.length === 10 && P.phone !== Q.phone && P.phone.slice(0, 8) === Q.phone.slice(0, 8)) {
+        addf([P.sid], 'SĐT gần giống bài khác (chỉ khác 2 số cuối)', 'Trung bình', () => `${P.phone} / ${Q.phone} (bài ${Q.sid})`);
+        addf([Q.sid], 'SĐT gần giống bài khác (chỉ khác 2 số cuối)', 'Trung bình', () => `${Q.phone} / ${P.phone} (bài ${P.sid})`);
+      }
+      // hợp hai tập câu = |P| + |Q| - số câu chung
       let both = 0, same = 0;
       for (const k of P.keys) if (k in Q.vec) { both++; if (P.vec[k] === Q.vec[k]) same++; }
       const total = P.keys.length + Q.keys.length - both;
-      if (!sameComp && total >= 60 && same >= 0.85 * total) {   // cùng công ty thì trả lời giống nhau là bình thường
-        const sim = same / total;
-        {
-          const d = (o) => `Giống ${Math.round(sim * 100)}% câu trả lời với bài ${o}`;
-          addf([P.sid], 'Hai bài trả lời gần như giống hệt nhau', 'Cao', () => d(Q.sid));
-          addf([Q.sid], 'Hai bài trả lời gần như giống hệt nhau', 'Cao', () => d(P.sid));
-        }
+      if (!sameComp && total >= 60 && same >= 0.75 * total) {   // cùng công ty thì trả lời giống nhau là bình thường
+        const sim = same / total, d = (o) => `Giống ${Math.round(sim * 100)}% câu trả lời với bài ${o}`;
+        addf([P.sid], 'Hai bài trả lời gần như giống hệt nhau', 'Cao', () => d(Q.sid));
+        addf([Q.sid], 'Hai bài trả lời gần như giống hệt nhau', 'Cao', () => d(P.sid));
       }
     }
     for (const r of interviews) {
