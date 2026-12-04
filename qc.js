@@ -189,7 +189,6 @@
       for (const [k, f2] of Object.entries(F2)) if (f2 === 6 && C2[k] === 3) flag(LG, 'F2 “không tuyển thạc sĩ” nhưng C2 = thạc sĩ', 'Thấp', short(k));
 
       // ---------- 2. SO VỚI THỰC TẾ ----------
-      if (minutes != null && minutes < 25) flag(RG, 'Phỏng vấn quá nhanh (< 25 phút)', 'Cao', `${minutes} phút`);
       if (st.getUTCHours() < 7 || st.getUTCHours() >= 22) flag(RG, 'Phỏng vấn ngoài giờ (trước 7h / sau 22h)', 'Trung bình', row.start);
       for (const [k, v] of Object.entries(F1)) if (v === 8) flag(RG, 'Lương khởi điểm ≥ 40 triệu', 'Trung bình', short(k));
       for (const [k, v] of Object.entries(C1)) if (v != null && v >= 30 && v <= 98 && (A10 || 0) <= 3) flag(RG, 'Tuyển ≥ 30 người mới/12 tháng ở công ty < 200 người', 'Trung bình', `${short(k)}: C1=${v}, A10=${A10}`);
